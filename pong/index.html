@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>二人対戦ポン</title>
+<style>
+  html,body { margin:0; height:100%; background:#0e0f12; color:#e8e6e1; overflow:hidden; touch-action:none; -webkit-user-select:none; user-select:none;
+    font-family:system-ui,-apple-system,"Hiragino Sans","Yu Gothic UI",sans-serif; }
+  canvas { display:block; width:100vw; height:100vh; height:100dvh; }
+  #back { position:fixed; left:8px; top:8px; z-index:2; color:#8b8f99; font-size:13px; text-decoration:none; padding:6px 8px; }
+</style>
+</head>
+<body>
+<a id="back" href="../">‹ hub</a>
+<canvas id="c"></canvas>
+<script>
+const WIN = 7;                       // first to this many points wins
+const cv = document.getElementById("c"), ctx = cv.getContext("2d");
+const W = 400, H = 700;              // logical field (portrait): P1 = top, P2 = bottom
+const PW = 90, PH = 14, R = 9;
+let scale = 1, ox = 0, oy = 0;
+function resize() {
+  const dpr = devicePixelRatio || 1;
+  cv.width = innerWidth * dpr; cv.height = innerHeight * dpr;
+  scale = Math.min(cv.width / W, cv.height / H);
+  ox = (cv.width - W * scale) / 2; oy = (cv.height - H * scale) / 2;
+}
+addEventListener("resize", resize); resize();
+
+const st = { phase: "title", score: [0, 0], x: [W/2, W/2], bx: W/2, by: H/2, vx: 0, vy: 0, speed: 340, serveT: 0, winner: -1 };
+const keys = {}, touches = new Map();
+
+function serve(dir) {
+  st.bx = W/2; st.by = H/2; st.speed = 340;
+  const a = (Math.random() * 0.8 - 0.4);
+  st.vx = Math.sin(a) * st.speed; st.vy = Math.cos(a) * st.speed * dir;
+  st.serveT = 0.9; st.phase = "play";
+}
+function start() { st.score = [0, 0]; st.x = [W/2, W/2]; st.winner = -1; serve(Math.random() < .5 ? 1 : -1); }
+
+function pos(e) { return { x: (e.clientX * (devicePixelRatio||1) - ox) / scale, y: (e.clientY * (devicePixelRatio||1) - oy) / scale }; }
+cv.addEventListener("pointerdown", e => {
+  e.preventDefault();
+  if (st.phase !== "play") { start(); return; }
+  cv.setPointerCapture(e.pointerId); touches.set(e.pointerId, pos(e));
+});
+cv.addEventListener("pointermove", e => { if (touches.has(e.pointerId)) touches.set(e.pointerId, pos(e)); });
+for (const t of ["pointerup", "pointercancel"]) cv.addEventListener(t, e => touches.delete(e.pointerId));
+addEventListener("keydown", e => { keys[e.key.toLowerCase()] = true; if ((e.key === " " || e.key === "Enter") && st.phase !== "play") start(); });
+addEventListener("keyup", e => { keys[e.key.toLowerCase()] = false; });
+
+function clampX(x) { return Math.max(PW/2, Math.min(W - PW/2, x)); }
+function update(dt) {
+  if (st.phase !== "play") return;
+  // touch: touching the top half moves P1's paddle, bottom half moves P2's
+  for (const p of touches.values()) st.x[p.y < H/2 ? 0 : 1] = clampX(p.x);
+  const k = 420 * dt;
+  if (keys["a"]) st.x[0] = clampX(st.x[0] - k); if (keys["d"]) st.x[0] = clampX(st.x[0] + k);
+  if (keys["arrowleft"]) st.x[1] = clampX(st.x[1] - k); if (keys["arrowright"]) st.x[1] = clampX(st.x[1] + k);
+
+  if (st.serveT > 0) { st.serveT -= dt; return; }
+  st.bx += st.vx * dt; st.by += st.vy * dt;
+  if (st.bx < R) { st.bx = R; st.vx = Math.abs(st.vx); }
+  if (st.bx > W - R) { st.bx = W - R; st.vx = -Math.abs(st.vx); }
+
+  // paddles: P1 at y=30 (top), P2 at y=H-30 (bottom)
+  const py = [30, H - 30];
+  for (let i = 0; i < 2; i++) {
+    const down = i === 0;                      // P1 returns the ball downward
+    const hit = down ? (st.vy < 0 && st.by - R <= py[i] + PH/2 && st.by > py[i] - PH)
+                     : (st.vy > 0 && st.by + R >= py[i] - PH/2 && st.by < py[i] + PH);
+    if (hit && Math.abs(st.bx - st.x[i]) <= PW/2 + R) {
+      st.speed = Math.min(st.speed * 1.06, 820);
+      const off = (st.bx - st.x[i]) / (PW/2);  // -1..1: where on the paddle
+      const a = off * 1.0;
+      st.vx = Math.sin(a) * st.speed;
+      st.vy = Math.cos(a) * st.speed * (down ? 1 : -1);
+      st.by = down ? py[i] + PH/2 + R : py[i] - PH/2 - R;
+    }
+  }
+  // goals
+  if (st.by < -R * 2 || st.by > H + R * 2) {
+    const scorer = st.by < 0 ? 1 : 0;           // ball past top → P2 scores
+    st.score[scorer]++;
+    if (st.score[scorer] >= WIN) { st.phase = "over"; st.winner = scorer; }
+    else serve(scorer === 0 ? 1 : -1);          // loser serves toward... the scorer's opponent side
+  }
+}
+
+function text(s, x, y, size, color, rot) {
+  ctx.save(); ctx.translate(x, y); if (rot) ctx.rotate(Math.PI);
+  ctx.fillStyle = color || "#e8e6e1"; ctx.font = `600 ${size}px system-ui, sans-serif`;
+  ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(s, 0, 0); ctx.restore();
+}
+function draw() {
+  ctx.setTransform(1,0,0,1,0,0); ctx.fillStyle = "#0e0f12"; ctx.fillRect(0, 0, cv.width, cv.height);
+  ctx.setTransform(scale,0,0,scale,ox,oy);
+  ctx.fillStyle = "#14161c"; ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = "#2a2d36"; ctx.lineWidth = 2; ctx.setLineDash([10, 10]);
+  ctx.beginPath(); ctx.moveTo(0, H/2); ctx.lineTo(W, H/2); ctx.stroke(); ctx.setLineDash([]);
+  ctx.strokeRect(0, 0, W, H);
+  // scores: each player reads their own, upright from their side
+  text(st.score[0], W - 36, H/2 - 40, 44, "#ff8a8a", true);
+  text(st.score[1], W - 36, H/2 + 40, 44, "#7fb4ff");
+  ctx.fillStyle = "#ff8a8a"; ctx.fillRect(st.x[0] - PW/2, 30 - PH/2, PW, PH);
+  ctx.fillStyle = "#7fb4ff"; ctx.fillRect(st.x[1] - PW/2, H - 30 - PH/2, PW, PH);
+  ctx.fillStyle = "#e8e6e1"; ctx.beginPath(); ctx.arc(st.bx, st.by, R, 0, 7); ctx.fill();
+  if (st.phase !== "play") {
+    ctx.fillStyle = "rgba(14,15,18,.82)"; ctx.fillRect(0, 0, W, H);
+    const msg = st.phase === "title" ? "二人対戦ポン" : (st.winner === 0 ? "赤の勝ち！" : "青の勝ち！");
+    for (const r of [true, false]) {
+      const y = r ? H/2 - 90 : H/2 + 90;
+      text(msg, W/2, y, 34, "#e8e6e1", r);
+      text(`先に${WIN}点`, W/2, y + (r ? -42 : 42), 16, "#8b8f99", r);
+      text("タップではじめる", W/2, y + (r ? -72 : 72), 18, "#7fb4ff", r);
+    }
+    text("赤：上半分をなぞる / A・D　青：下半分をなぞる / ←・→", W/2, H/2, 11, "#8b8f99");
+  }
+}
+let last = performance.now();
+function loop(t) { const dt = Math.min(0.033, (t - last) / 1000); last = t; update(dt); draw(); requestAnimationFrame(loop); }
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
