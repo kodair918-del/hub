@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>タンクバトル</title>
+<style>
+  html,body { margin:0; height:100%; background:#0e0f12; color:#e8e6e1; overflow:hidden; touch-action:none; -webkit-user-select:none; user-select:none;
+    font-family:system-ui,-apple-system,"Hiragino Sans","Yu Gothic UI",sans-serif; }
+  canvas { display:block; width:100vw; height:100vh; height:100dvh; }
+  #back { position:fixed; left:4px; top:50%; transform:translateY(-50%); z-index:2; color:#8b8f99; font-size:13px; text-decoration:none; padding:6px 8px; }
+</style>
+</head>
+<body>
+<a id="back" href="../">‹ hub</a>
+<canvas id="c"></canvas>
+<script>
+const WIN = 3, HP = 3, TR = 14;
+const cv = document.getElementById("c"), ctx = cv.getContext("2d");
+const W = 400, H = 700;              // P1 (red) = top, P2 (blue) = bottom
+let scale = 1, ox = 0, oy = 0;
+function resize() {
+  const dpr = devicePixelRatio || 1;
+  cv.width = innerWidth * dpr; cv.height = innerHeight * dpr;
+  scale = Math.min(cv.width / W, cv.height / H);
+  ox = (cv.width - W * scale) / 2; oy = (cv.height - H * scale) / 2;
+}
+addEventListener("resize", resize); resize();
+
+const walls = [{x:50,y:312,w:90,h:18},{x:260,y:370,w:90,h:18},{x:165,y:341,w:70,h:18},{x:0,y:200,w:40,h:16},{x:360,y:484,w:40,h:16}];
+const BTN = [{x:52,y:52},{x:W-52,y:H-52}];   // each player's fire button (their bottom-right as they sit)
+const COL = ["#ff8a8a", "#7fb4ff"];
+let tanks, bullets, phase = "title", score = [0, 0], msg = "", msgT = 0, lockT = 0;
+
+function newRound() {
+  tanks = [{x:W/2, y:70, a:Math.PI/2, hp:HP, cd:0}, {x:W/2, y:H-70, a:-Math.PI/2, hp:HP, cd:0}];
+  bullets = []; phase = "play";
+}
+const touches = new Map();
+function pos(e) { const d = devicePixelRatio || 1; return { x: (e.clientX*d - ox)/scale, y: (e.clientY*d - oy)/scale }; }
+function fire(i) {
+  const t = tanks[i]; if (phase !== "play" || t.cd > 0) return;
+  t.cd = 0.55;
+  bullets.push({ x: t.x + Math.cos(t.a)*(TR+6), y: t.y + Math.sin(t.a)*(TR+6), vx: Math.cos(t.a)*380, vy: Math.sin(t.a)*380, o: i });
+}
+cv.addEventListener("pointerdown", e => {
+  e.preventDefault();
+  if (phase === "title" || phase === "over") { if (lockT <= 0) { score = [0, 0]; newRound(); } return; }
+  if (phase !== "play") return;
+  const p = pos(e), i = p.y < H/2 ? 0 : 1;
+  const onBtn = Math.hypot(p.x - BTN[i].x, p.y - BTN[i].y) < 44;
+  const hasMover = [...touches.values()].some(t => t.i === i);
+  if (onBtn || hasMover) { fire(i); return; }      // a second finger anywhere also fires
+  cv.setPointerCapture(e.pointerId); touches.set(e.pointerId, { i, x: p.x, y: p.y });
+});
+cv.addEventListener("pointermove", e => {
+  const t = touches.get(e.pointerId); if (!t || phase !== "play") return;
+  const p = pos(e), tk = tanks[t.i];
+  tk.x += p.x - t.x; tk.y += p.y - t.y; t.x = p.x; t.y = p.y;
+});
+for (const n of ["pointerup", "pointercancel"]) cv.addEventListener(n, e => touches.delete(e.pointerId));
+const keys = {};
+addEventListener("keydown", e => {
+  keys[e.key.toLowerCase()] = true;
+  if (e.key === " " ) fire(1); if (e.key === "Enter") fire(0);
+  if ((phase === "title" || phase === "over") && lockT <= 0 && (e.key === " " || e.key === "Enter")) { score = [0, 0]; newRound(); }
+});
+addEventListener("keyup", e => { keys[e.key.toLowerCase()] = false; });
+
+function push(t) {                    // keep the tank out of the walls
+  for (const w of walls) {
+    const cx = Math.max(w.x, Math.min(t.x, w.x + w.w)), cy = Math.max(w.y, Math.min(t.y, w.y + w.h));
+    const dx = t.x - cx, dy = t.y - cy, d = Math.hypot(dx, dy);
+    if (d < TR) { if (d === 0) { t.y -= TR; } else { t.x += dx/d*(TR-d); t.y += dy/d*(TR-d); } }
+  }
+}
+function update(dt) {
+  if (lockT > 0) lockT -= dt;
+  if (phase === "roundend") { msgT -= dt; if (msgT <= 0) { if (score[0] >= WIN || score[1] >= WIN) { phase = "over"; lockT = .6; } else newRound(); } return; }
+  if (phase !== "play") return;
+  const k = 220 * dt;
+  if (keys["a"]) tanks[0].x -= k; if (keys["d"]) tanks[0].x += k; if (keys["w"]) tanks[0].y -= k; if (keys["s"]) tanks[0].y += k;
+  if (keys["arrowleft"]) tanks[1].x -= k; if (keys["arrowright"]) tanks[1].x += k; if (keys["arrowup"]) tanks[1].y -= k; if (keys["arrowdown"]) tanks[1].y += k;
+  for (let i = 0; i < 2; i++) {
+    const t = tanks[i], o = tanks[1 - i];
+    t.cd -= dt;
+    t.x = Math.max(TR, Math.min(W - TR, t.x));
+    t.y = i === 0 ? Math.max(TR, Math.min(H/2 - 8, t.y)) : Math.max(H/2 + 8, Math.min(H - TR, t.y));
+    push(t);
+    // barrel turns toward the enemy, but not instantly
+    let d = Math.atan2(o.y - t.y, o.x - t.x) - t.a;
+    d = Math.atan2(Math.sin(d), Math.cos(d));
+    t.a += Math.max(-3 * dt, Math.min(3 * dt, d));
+  }
+  for (const b of bullets) {
+    b.x += b.vx * dt; b.y += b.vy * dt;
+    if (b.x < 0 || b.x > W || b.y < 0 || b.y > H) { b.dead = true; continue; }
+    if (walls.some(w => b.x > w.x && b.x < w.x + w.w && b.y > w.y && b.y < w.y + w.h)) { b.dead = true; continue; }
+    const v = tanks[1 - b.o];
+    if (Math.hypot(b.x - v.x, b.y - v.y) < TR + 3) { v.hp--; b.dead = true; }
+  }
+  bullets = bullets.filter(b => !b.dead);
+  const dead = tanks.findIndex(t => t.hp <= 0);
+  if (dead >= 0) {
+    const w = 1 - dead; score[w]++; phase = "roundend"; msgT = 1.6; msg = w;
+    touches.clear();
+  }
+}
+
+function text(s, x, y, size, color, rot) {
+  ctx.save(); ctx.translate(x, y); if (rot) ctx.rotate(Math.PI);
+  ctx.fillStyle = color || "#e8e6e1"; ctx.font = `700 ${size}px system-ui, sans-serif`;
+  ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(s, 0, 0); ctx.restore();
+}
+function draw() {
+  ctx.setTransform(1,0,0,1,0,0); ctx.fillStyle = "#0e0f12"; ctx.fillRect(0, 0, cv.width, cv.height);
+  ctx.setTransform(scale,0,0,scale,ox,oy);
+  ctx.fillStyle = "#14161c"; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = "#1a0f11"; ctx.fillRect(0, 0, W, H/2); ctx.fillStyle = "#0f1522"; ctx.fillRect(0, H/2, W, H/2);
+  ctx.strokeStyle = "#2a2d36"; ctx.lineWidth = 2; ctx.setLineDash([10, 10]);
+  ctx.beginPath(); ctx.moveTo(0, H/2); ctx.lineTo(W, H/2); ctx.stroke(); ctx.setLineDash([]);
+  ctx.fillStyle = "#3a3f4b"; for (const w of walls) ctx.fillRect(w.x, w.y, w.w, w.h);
+  for (let i = 0; i < 2; i++) {            // fire buttons
+    ctx.beginPath(); ctx.arc(BTN[i].x, BTN[i].y, 38, 0, 7); ctx.fillStyle = COL[i] + "33"; ctx.fill();
+    ctx.strokeStyle = COL[i]; ctx.lineWidth = 3; ctx.stroke(); text("FIRE", BTN[i].x, BTN[i].y, 15, COL[i], i === 0);
+  }
+  text(score[0], W - 36, H/2 - 34, 36, COL[0], true); text(score[1], W - 36, H/2 + 34, 36, COL[1]);
+  if (tanks) {
+    for (let i = 0; i < 2; i++) {
+      const t = tanks[i];
+      ctx.save(); ctx.translate(t.x, t.y); ctx.rotate(t.a);
+      ctx.fillStyle = COL[i]; ctx.fillRect(-TR, -TR + 2, TR * 2, TR * 2 - 4);
+      ctx.fillStyle = "#0e0f12"; ctx.fillRect(0, -3, TR + 8, 6); ctx.fillStyle = COL[i]; ctx.fillRect(2, -2, TR + 6, 4);
+      ctx.restore();
+      text("♥".repeat(Math.max(0, t.hp)), i === 0 ? W - 62 : 62, i === 0 ? 26 : H - 26, 18, COL[i], i === 0);
+    }
+    ctx.fillStyle = "#e8e6e1"; for (const b of bullets) { ctx.beginPath(); ctx.arc(b.x, b.y, 4, 0, 7); ctx.fill(); }
+  }
+  if (phase === "roundend") for (const r of [true, false]) text((msg === 0 ? "赤" : "青") + "の勝ち！", W/2, H/2 + (r ? -70 : 70), 30, COL[msg], r);
+  if (phase === "title" || phase === "over") {
+    ctx.fillStyle = "rgba(14,15,18,.85)"; ctx.fillRect(0, 0, W, H);
+    for (const r of [true, false]) {
+      const y = H/2 + (r ? -100 : 100), s = r ? -1 : 1;
+      text(phase === "title" ? "タンクバトル" : (score[0] > score[1] ? "赤" : "青") + "の優勝！", W/2, y, 34, "#e8e6e1", r);
+      text("先に" + WIN + "勝。自分の側を指でなぞって動く", W/2, y + s*40, 14, "#8b8f99", r);
+      text("FIRE ボタン（か もう1本の指）で撃つ", W/2, y + s*62, 14, "#8b8f99", r);
+      text("タップではじめる", W/2, y + s*92, 18, "#7fb4ff", r);
+    }
+  }
+}
+let last = performance.now();
+function loop(t) { const dt = Math.min(0.033, (t - last) / 1000); last = t; update(dt); draw(); requestAnimationFrame(loop); }
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

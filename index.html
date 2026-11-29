@@ -28,7 +28,7 @@
 </main>
 <script>
 /* Home-screen apps keep an old copy; load the newest one when its VERSION differs. Bump VERSION on every change. */
-const VERSION = "2026-11-29.2";
+const VERSION = "2026-11-29.4";
 async function checkUpdate() {
   try {
     const t = await (await fetch(location.pathname + "?check=" + Date.now(), { cache: "no-store" })).text();
@@ -44,6 +44,9 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
 /* Add a page: put its folder next to this file (e.g. vr/index.html) and one line here.
    soon: true shows it greyed out without a link. */
 const ITEMS = [
+  { path: "tank/", name: "タンクバトル", sub: "指でなぞって動かし、FIREで撃つ。先に3勝（二人対戦）" },
+  { path: "connect4/", name: "四目並べ", sub: "列をタップしてコマを落とす。縦横斜め4つ揃えたら勝ち（二人対戦）" },
+  { path: "cycle/", name: "ライトサイクル", sub: "通った道が壁になる。左右タップで曲がり、先にぶつかったら負け（二人対戦）" },
   { path: "reflex/", name: "反射神経対決", sub: "緑になったら先にタップ。フライングは負け（二人対戦）" },
   { path: "tug/", name: "連打の綱引き", sub: "自分の側を連打して相手を押し切る（二人対戦）" },
   { path: "ttt/", name: "三目並べ", sub: "1台を挟んで○×対決（二人対戦）" },

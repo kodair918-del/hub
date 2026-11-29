@@ -22,11 +22,11 @@ function status(){for(const i of[0,1]){document.getElementById("p"+i).classList.
 function reset(){b=Array(9).fill(null);cells.forEach(c=>{c.textContent="";c.className="c"});done=false;first=1-first;turn=first;status()}
 function play(i){
   if(done){reset();return}
-  if(b[i])return;
+  if(b[i]!==null)return;
   b[i]=turn;cells[i].textContent=turn===0?"○":"×";cells[i].classList.add(turn===0?"o":"x");
   const w=L.find(l=>l.every(k=>b[k]===turn));
   if(w){w.forEach(k=>cells[k].classList.add("w"));done=true;sc[turn]++;for(const p of[0,1]){say(p,p===turn?"勝ち！！":"負け…","○ "+sc[0]+" - "+sc[1]+" ×　（盤面タップでもう一回）")}document.getElementById("p0").classList.remove("me");document.getElementById("p1").classList.remove("me");return}
-  if(b.every(Boolean)){done=true;both();return}
+  if(b.every(v=>v!==null)){done=true;both();return}
   turn=1-turn;status()}
 function both(){for(const p of[0,1])say(p,"引き分け","○ "+sc[0]+" - "+sc[1]+" ×　（盤面タップでもう一回）");document.getElementById("p0").classList.remove("me");document.getElementById("p1").classList.remove("me")}
 first=1;reset();

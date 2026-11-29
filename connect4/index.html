@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>四目並べ</title>
+<style>
+html,body{margin:0;height:100%;background:#0e0f12;color:#e8e6e1;overflow:hidden;touch-action:manipulation;-webkit-user-select:none;user-select:none;font-family:system-ui,-apple-system,"Hiragino Sans","Yu Gothic UI",sans-serif}
+#back{position:fixed;left:4px;top:50%;transform:translateY(-50%);z-index:5;color:#8b8f99;font-size:13px;text-decoration:none;padding:6px 8px}
+.half{position:fixed;left:0;right:0;height:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:16px;box-sizing:border-box;pointer-events:none}
+.top{top:0;transform:rotate(180deg)}.bot{bottom:0}
+.big{font-size:30px;font-weight:700}.small{font-size:14px;color:#8b8f99;margin-top:6px}
+.red{background:#2a1517}.blue{background:#13203a}.me{outline:3px solid #e8e6e1;outline-offset:-6px}
+#board{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);display:grid;grid-template-columns:repeat(7,1fr);gap:4px;width:min(94vw,46vh);padding:6px;background:#22252e;border-radius:12px;z-index:3}
+.c{aspect-ratio:1;border-radius:50%;background:#0e0f12}.c.r{background:#ff8a8a}.c.b{background:#7fb4ff}.c.w{box-shadow:0 0 0 3px #fff}
+</style></head><body>
+<a id="back" href="../">‹ hub</a>
+<div class="half top red" id="p0"><div class="big" id="m0"></div><div class="small" id="s0"></div></div>
+<div class="half bot blue" id="p1"><div class="big" id="m1"></div><div class="small" id="s1"></div></div>
+<div id="board"></div>
+<script>
+const COLS=7,ROWS=6,B=document.getElementById("board"),cells=[],sc=[0,0];
+let b,turn,done,first=1;
+for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){const d=document.createElement("div");d.className="c";d.dataset.c=c;d.onpointerdown=()=>drop(c);B.appendChild(d);cells.push(d)}
+const at=(r,c)=>b[r*COLS+c];
+function say(i,m,s){document.getElementById("m"+i).textContent=m;document.getElementById("s"+i).textContent=s||""}
+const tally="赤 "+"0 - 0"+" 青";
+function status(){for(const i of[0,1]){document.getElementById("p"+i).classList.toggle("me",!done&&turn===i);say(i,done?"":(turn===i?"あなたの番":"あいての番"),"赤 "+sc[0]+" - "+sc[1]+" 青　列をタップで落とす")}}
+function reset(){b=Array(ROWS*COLS).fill(null);cells.forEach(c=>c.className="c");done=false;first=1-first;turn=first;status()}
+function line(r,c,p){
+  for(const[dr,dc]of[[0,1],[1,0],[1,1],[1,-1]]){
+    const cs=[[r,c]];
+    for(const s of[1,-1])for(let k=1;;k++){const rr=r+dr*k*s,cc=c+dc*k*s;if(rr<0||rr>=ROWS||cc<0||cc>=COLS||at(rr,cc)!==p)break;cs.push([rr,cc])}
+    if(cs.length>=4)return cs}
+  return null}
+function drop(c){
+  if(done){reset();return}
+  let r=ROWS-1;while(r>=0&&at(r,c)!==null)r--;
+  if(r<0)return;                                    // column full
+  b[r*COLS+c]=turn;cells[r*COLS+c].classList.add(turn===0?"r":"b");
+  const w=line(r,c,turn);
+  if(w){w.forEach(([rr,cc])=>cells[rr*COLS+cc].classList.add("w"));done=true;sc[turn]++;
+    for(const p of[0,1]){say(p,p===turn?"勝ち！！":"負け…","赤 "+sc[0]+" - "+sc[1]+" 青　盤面タップでもう一回");document.getElementById("p"+p).classList.remove("me")}return}
+  if(b.every(v=>v!==null)){done=true;for(const p of[0,1]){say(p,"引き分け","盤面タップでもう一回");document.getElementById("p"+p).classList.remove("me")}return}
+  turn=1-turn;status()}
+reset();
+</script></body></html>
