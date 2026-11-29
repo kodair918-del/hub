@@ -28,7 +28,7 @@
 </main>
 <script>
 /* Home-screen apps keep an old copy; load the newest one when its VERSION differs. Bump VERSION on every change. */
-const VERSION = "2026-11-29.2";
+const VERSION = "2026-11-29.3";
 async function checkUpdate() {
   try {
     const t = await (await fetch(location.pathname + "?check=" + Date.now(), { cache: "no-store" })).text();
