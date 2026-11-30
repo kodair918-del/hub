@@ -7,11 +7,12 @@
 <style>
   :root { --bg:#0e0f12; --card:#181a20; --line:#2a2d36; --fg:#e8e6e1; --dim:#8b8f99; --acc:#7fb4ff; }
   * { box-sizing:border-box; }
-  body { margin:0; background:var(--bg); color:var(--fg); font-family:system-ui, -apple-system, "Hiragino Sans", "Yu Gothic UI", sans-serif; }
-  main { max-width:720px; margin:0 auto; padding:32px 16px 48px; }
+  body { -webkit-tap-highlight-color:transparent; margin:0; background:var(--bg); color:var(--fg); font-family:system-ui, -apple-system, "Hiragino Sans", "Yu Gothic UI", sans-serif; }
+  main { max-width:720px; margin:0 auto; padding:max(32px,env(safe-area-inset-top)) 16px max(48px,env(safe-area-inset-bottom)); }
   h1 { font-size:28px; margin:0 0 4px; letter-spacing:.04em; }
   .lead { color:var(--dim); margin:0 0 24px; font-size:14px; }
   .list { display:grid; gap:10px; }
+  h2 { font-size:13px; font-weight:600; color:var(--dim); letter-spacing:.08em; margin:26px 2px 10px; }
   a.item, div.item { display:block; padding:16px; background:var(--card); border:1px solid var(--line); border-radius:14px; color:inherit; text-decoration:none; }
   a.item:active { background:#20232b; }
   .nm { font-size:18px; font-weight:600; }
@@ -28,7 +29,7 @@
 </main>
 <script>
 /* Home-screen apps keep an old copy; load the newest one when its VERSION differs. Bump VERSION on every change. */
-const VERSION = "2026-11-29.5";
+const VERSION = "2026-11-30.1";
 async function checkUpdate() {
   try {
     const t = await (await fetch(location.pathname + "?check=" + Date.now(), { cache: "no-store" })).text();
@@ -44,22 +45,29 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
 /* Add a page: put its folder next to this file (e.g. vr/index.html) and one line here.
    soon: true shows it greyed out without a link. */
 const ITEMS = [
-  { path: "hockey/", name: "エアホッケー", sub: "自分の側で指を動かしてパックを打つ。先に7点（二人対戦）" },
-  { path: "reversi/", name: "リバーシ", sub: "挟んでひっくり返す。置ける場所に点が出る（二人対戦）" },
-  { path: "tank/", name: "タンクバトル", sub: "指でなぞって動かし、FIREで撃つ。先に3勝（二人対戦）" },
-  { path: "connect4/", name: "四目並べ", sub: "列をタップしてコマを落とす。縦横斜め4つ揃えたら勝ち（二人対戦）" },
-  { path: "cycle/", name: "ライトサイクル", sub: "通った道が壁になる。左右タップで曲がり、先にぶつかったら負け（二人対戦）" },
-  { path: "reflex/", name: "反射神経対決", sub: "緑になったら先にタップ。フライングは負け（二人対戦）" },
-  { path: "tug/", name: "連打の綱引き", sub: "自分の側を連打して相手を押し切る（二人対戦）" },
-  { path: "ttt/", name: "三目並べ", sub: "1台を挟んで○×対決（二人対戦）" },
-  { path: "pong/", name: "二人対戦ポン", sub: "1台のスマホを挟んで二人で対戦。上半分と下半分をなぞって動かす（PCは A/D と ←/→）" },
-  { path: "vr/", name: "VR　夜の川辺", sub: "ダンボールゴーグルで見回す、雪の降る夜の川（iPhone を横向きに）" },
-  { path: "pccam/", name: "PCカメラ送信", sub: "PC のカメラの映像を VR に送る（VR の「PCカメラ」と使う）" },
+  /* group: "二人対戦" = 1台のスマホを挟んで二人で遊ぶ */
+  { g: "二人対戦", path: "hockey/", name: "エアホッケー", sub: "自分の側で指を動かしてパックを打つ。先に7点（二人対戦）" },
+  { g: "二人対戦", path: "reversi/", name: "リバーシ", sub: "挟んでひっくり返す。置ける場所に点が出る（二人対戦）" },
+  { g: "二人対戦", path: "tank/", name: "タンクバトル", sub: "指でなぞって動かし、FIREで撃つ。先に3勝（二人対戦）" },
+  { g: "二人対戦", path: "connect4/", name: "四目並べ", sub: "列をタップしてコマを落とす。縦横斜め4つ揃えたら勝ち（二人対戦）" },
+  { g: "二人対戦", path: "cycle/", name: "ライトサイクル", sub: "通った道が壁になる。左右タップで曲がり、先にぶつかったら負け（二人対戦）" },
+  { g: "二人対戦", path: "reflex/", name: "反射神経対決", sub: "緑になったら先にタップ。フライングは負け（二人対戦）" },
+  { g: "二人対戦", path: "tug/", name: "連打の綱引き", sub: "自分の側を連打して相手を押し切る（二人対戦）" },
+  { g: "二人対戦", path: "ttt/", name: "三目並べ", sub: "1台を挟んで○×対決（二人対戦）" },
+  { g: "二人対戦", path: "pong/", name: "二人対戦ポン", sub: "1台のスマホを挟んで二人で対戦。上半分と下半分をなぞって動かす（PCは A/D と ←/→）" },
+  { g: "そのほか", path: "vr/", name: "VR　夜の川辺", sub: "ダンボールゴーグルで見回す、雪の降る夜の川（iPhone を横向きに）" },
+  { g: "そのほか", path: "pccam/", name: "PCカメラ送信", sub: "PC のカメラの映像を VR に送る（VR の「PCカメラ」と使う）" },
 ];
 
-const list = document.getElementById("list");
-if (!ITEMS.length) list.innerHTML = '<p class="empty">まだ何もありません</p>';
+const root = document.getElementById("list");
+if (!ITEMS.length) root.innerHTML = '<p class="empty">まだ何もありません</p>';
+let lastG = null, list = root;
 for (const it of ITEMS) {
+  if (it.g !== lastG) {
+    lastG = it.g;
+    const h = document.createElement("h2"); h.textContent = it.g; root.appendChild(h);
+    list = document.createElement("div"); list.className = "list"; root.appendChild(list);
+  }
   const el = document.createElement(it.soon ? "div" : "a");
   el.className = "item" + (it.soon ? " soon" : "");
   if (!it.soon) el.href = it.path;
