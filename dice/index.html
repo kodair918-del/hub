@@ -17,7 +17,8 @@
   .tabs { display:flex; gap:6px; margin-left:auto; }
   .tab { background:var(--card); color:var(--dim); border:1px solid var(--line); border-radius:999px; padding:8px 14px; font-size:14px; font-weight:600; }
   .tab.on { color:#0e0f12; background:var(--acc); border-color:var(--acc); }
-  main { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; min-height:0; }
+  main { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; min-height:0; padding:10px 0; }
+  #viewDice > .stage { flex:1 1 auto; }
   .row { display:flex; gap:10px; flex-wrap:wrap; justify-content:center; align-items:center; }
   .die { width:84px; height:84px; background:#f4f1ea; border-radius:16px; display:grid; grid-template:repeat(3,1fr)/repeat(3,1fr); padding:11px; gap:2px;
     box-shadow:0 5px 0 #b9b4a8, 0 10px 18px #0008; }
@@ -28,11 +29,15 @@
   .die.hid { background:#2a2d36; box-shadow:0 5px 0 #1c1e24; display:flex; align-items:center; justify-content:center; font-size:34px; color:#8b8f99; }
   .die.roll { animation:wob .14s infinite alternate; }
   @keyframes wob { from { transform:rotate(-9deg) translateY(-4px); } to { transform:rotate(9deg) translateY(3px); } }
+  .stage { width:100%; flex:1 1 220px; min-height:200px; border-radius:16px; overflow:hidden; background:#143d26; position:relative; }
+  .stage .row { height:100%; align-content:center; }
+  .stagezone .stage { flex:1 1 230px; max-height:360px; }
+  .stagezone { flex:1 1 auto; min-height:0; }
   .big { font-size:54px; font-weight:800; letter-spacing:.02em; min-height:64px; text-align:center; }
   .msg { font-size:20px; font-weight:700; text-align:center; min-height:28px; }
   .dim { color:var(--dim); font-size:13px; text-align:center; }
   .win { color:var(--grn); } .lose { color:var(--red); }
-  .chips { display:flex; gap:6px; flex-wrap:wrap; justify-content:center; max-width:100%; }
+  .chips { min-height:30px; display:flex; gap:6px; flex-wrap:wrap; justify-content:center; max-width:100%; }
   .chip { background:var(--card); border:1px solid var(--line); border-radius:999px; padding:4px 10px; font-size:13px; color:var(--dim); }
   .seg { display:flex; gap:6px; }
   .seg button { background:var(--card); color:var(--fg); border:1px solid var(--line); border-radius:10px; padding:9px 14px; font-size:15px; font-weight:600; min-width:48px; }
@@ -61,7 +66,7 @@
 
   <main id="viewDice">
     <div class="seg" id="countSeg"></div>
-    <div class="row" id="diceArea"></div>
+    <div class="stage" id="stageDice"></div>
     <div class="big" id="sum"></div>
     <div class="chips" id="hist"></div>
   </main>
@@ -73,9 +78,9 @@
       <div class="dim" id="oyaRole">　</div>
     </div>
     <div class="msg" id="msg">賭け金を選んで「勝負！」</div>
-    <div class="zone">
+    <div class="zone stagezone">
       <div class="lbl">あなた</div>
-      <div class="row" id="meDice"></div>
+      <div class="stage" id="stageChin"></div>
       <div class="dim" id="meRole">　</div>
     </div>
     <div class="row">
@@ -94,10 +99,10 @@
   <footer>
     <button id="motion" class="hidden">📳 スマホを振って遊ぶ（タップで許可）</button>
     <button id="act">ふる！</button>
-    <div class="dim" id="hint">ボタンを押すか、スマホを振ってね</div>
+    <div class="dim" id="hint">ボタン・タップ・スマホを振る、で転がるよ。画面をはじくと、その向きに投げます</div>
   </footer>
 </div>
-<script>
+<script type="module">
 /* ---------- tiny helpers ---------- */
 const $ = s => document.querySelector(s);
 const rnd = n => 1 + Math.floor(Math.random() * n);
@@ -144,19 +149,38 @@ async function rollAnim(box, n, small) {
   return final;
 }
 
+/* ---------- the physical tray (loaded lazily; the flat dice above are the fallback) ---------- */
+const hooks = window.__hooks = { roll: null, parent: null };     // test hooks
+let tray = null, nextThrow = null;
+const stageOf = () => mode === "dice" ? $("#stageDice") : $("#stageChin");
+function resetStage() {
+  const n = mode === "dice" ? count : 3, st = stageOf();
+  if (tray) { tray.attach(st); tray.setCount(n); return; }
+  const row = document.createElement("div"); row.className = "row"; st.replaceChildren(row);
+  setDice(row, Array.from({ length: n }, (_, i) => [3, 5, 2, 4, 6][i % 5]), n > 3);
+}
+async function throwDice(n) {
+  const g = nextThrow; nextThrow = null;
+  if (hooks.roll) return hooks.roll(n);
+  if (tray) { tray.attach(stageOf()); tray.setCount(n); return tray.roll(g || {}); }
+  const st = stageOf(); let row = st.querySelector(".row");
+  if (!row) { row = document.createElement("div"); row.className = "row"; st.replaceChildren(row); }
+  return rollAnim(row, n, n > 3);
+}
+
 /* ---------- mode: plain dice ---------- */
 let count = load("dice-count", 2), history = [];
 function drawCountSeg() {
   const seg = $("#countSeg"); seg.replaceChildren();
   for (const n of [1, 2, 3, 5]) {
     const b = document.createElement("button"); b.textContent = n + "個"; b.className = n === count ? "on" : "";
-    b.onclick = () => { if (busy) return; count = n; save("dice-count", n); drawCountSeg(); setDice($("#diceArea"), Array.from({ length: n }, () => 6), n > 3); $("#sum").textContent = ""; };
+    b.onclick = () => { if (busy) return; count = n; save("dice-count", n); drawCountSeg(); resetStage(); $("#sum").textContent = ""; };
     seg.appendChild(b);
   }
 }
 async function rollPlain() {
-  const box = $("#diceArea"); $("#sum").textContent = "…";
-  const v = await rollAnim(box, count, count > 3);
+  $("#sum").textContent = "…";
+  const v = await throwDice(count);
   const sum = v.reduce((a, b) => a + b, 0);
   $("#sum").textContent = count > 1 ? "合計 " + sum : String(sum);
   history.unshift(v.join("+") + (count > 1 ? "=" + sum : "")); history = history.slice(0, 8);
@@ -210,13 +234,13 @@ async function chinchiro() {
     if (state === "idle") {
       if (bank <= 0) { bank = 1000; save("chin-bank", bank); drawBank(); $("#act").textContent = "勝負！"; return; }
       if (bet > bank) bet = bank;
-      oya = parentRolls(); tries = 0; state = "player";
+      oya = (hooks.parent || parentRolls)(); tries = 0; state = "player";
       setDice($("#oyaDice"), [0, 0, 0], true, true); $("#oyaRole").textContent = "（親はもう振った）";
-      setDice($("#meDice"), [0, 0, 0], false, true); $("#meRole").textContent = "　"; drawBank();
+      $("#meRole").textContent = "　"; drawBank();
     }
     tries++;
     setMsg("コロコロ…");
-    const d = await rollAnim($("#meDice"), 3, false), r = role(d);
+    const d = await throwDice(3), r = role(d);
     $("#meRole").textContent = r.name;
     if (r.kind !== "none" || tries >= 3) {
       await sleep(500); settle(r);
@@ -233,6 +257,7 @@ function setMode(m) {
   if (busy) return; mode = m;
   $("#tabDice").classList.toggle("on", m === "dice"); $("#tabChin").classList.toggle("on", m === "chin");
   $("#viewDice").classList.toggle("hidden", m !== "dice"); $("#viewChin").classList.toggle("hidden", m !== "chin");
+  $("#sum").textContent = ""; requestAnimationFrame(resetStage);
   $("#act").textContent = m === "dice" ? "ふる！" : (state === "player" ? "ふる！（" + (tries + 1) + "/3回目）" : (bank > 0 ? "勝負！" : "コインがない… 1000で再開"));
 }
 $("#tabDice").onclick = () => setMode("dice"); $("#tabChin").onclick = () => setMode("chin");
@@ -244,7 +269,7 @@ let lastShake = 0;
 function onMotion(e) {
   const a = e.accelerationIncludingGravity; if (!a) return;
   const g = Math.hypot(a.x || 0, a.y || 0, a.z || 0), now = Date.now();
-  if (g > 27 && now - lastShake > 1300 && !busy) { lastShake = now; act(); }
+  if (g > 27 && now - lastShake > 1300 && !busy) { lastShake = now; nextThrow = { power: Math.min(1, (g - 20) / 30) }; act(); }
 }
 function enableShake() { addEventListener("devicemotion", onMotion); $("#hint").textContent = "ボタンか、スマホを振って転がそう"; }
 if (typeof DeviceMotionEvent !== "undefined" && typeof DeviceMotionEvent.requestPermission === "function") {
@@ -252,8 +277,19 @@ if (typeof DeviceMotionEvent !== "undefined" && typeof DeviceMotionEvent.request
   mb.onclick = async () => { audio(); try { if (await DeviceMotionEvent.requestPermission() === "granted") { enableShake(); mb.classList.add("hidden"); } else mb.textContent = "許可されなかった（ボタンで遊べます）"; } catch (e) { mb.textContent = "使えなかった（ボタンで遊べます）"; } };
 } else if (typeof DeviceMotionEvent !== "undefined" && "ontouchstart" in window) enableShake();
 
-drawCountSeg(); setDice($("#diceArea"), Array.from({ length: count }, () => 6), count > 3); drawBank();
+drawCountSeg(); resetStage(); drawBank();
 $("#bank").textContent = "コイン " + bank; if (bank <= 0) $("#act").textContent = "ふる！";
+
+(async () => {
+  try {
+    const m = await import("./tray.js"), t = m.createTray();
+    if (!t) return;                                          // no WebGL: keep the flat dice
+    t.onImpact(v => { clack(0.12 + 0.55 * v); if (v > .5) buzz(15); });
+    t.onGesture(g => { nextThrow = g; act(); });
+    tray = t; if (!busy) resetStage();
+  } catch (e) { console.warn("3D dice unavailable, using flat dice", e); }
+})();
+window.__d = { role, get tray() { return tray; }, get bank() { return bank; }, set bank(v) { bank = v; drawBank(); }, get busy() { return busy; }, get state() { return state; }, get count() { return count; } };
 </script>
 </body>
 </html>
