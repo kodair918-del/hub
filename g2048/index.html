@@ -1,0 +1,46 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no"><title>2048</title>
+<style>
+html,body{margin:0;height:100%;background:#0e0f12;color:#e8e6e1;overflow:hidden;overscroll-behavior:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;touch-action:none;-webkit-user-select:none;user-select:none;font-family:system-ui,-apple-system,"Hiragino Sans","Yu Gothic UI",sans-serif}
+#back{position:fixed;left:max(2px,env(safe-area-inset-left));top:12px;z-index:5;width:30px;height:44px;display:flex;align-items:center;justify-content:center;color:#aab;font-size:26px;text-decoration:none;background:#ffffff14;border-radius:0 12px 12px 0}
+main{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px}
+.bar{display:flex;gap:10px;align-items:center;width:min(92vw,420px);justify-content:space-between}
+.box{background:#181a20;border:1px solid #2a2d36;border-radius:10px;padding:6px 14px;text-align:center;font-size:12px;color:#8b8f99}
+.box b{display:block;font-size:20px;color:#e8e6e1}
+button{background:#7fb4ff;color:#0e0f12;border:0;border-radius:10px;padding:12px 18px;font-size:15px;font-weight:700}
+#board{position:relative;width:min(92vw,420px);aspect-ratio:1;background:#181a20;border:1px solid #2a2d36;border-radius:14px;padding:8px;box-sizing:border-box;display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.c{border-radius:8px;background:#ffffff0a;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:clamp(20px,7vw,32px);color:#0e0f12}
+.pop{animation:p .15s}@keyframes p{from{transform:scale(.6)}to{transform:scale(1)}}
+#msg{position:absolute;inset:0;border-radius:14px;background:#0e0f12cc;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;font-size:26px;font-weight:800}
+.hint{font-size:13px;color:#8b8f99}
+</style></head><body><a id="back" href="../" aria-label="hubにもどる">‹</a>
+<main>
+<div class="bar"><div class="box">スコア<b id="sc">0</b></div><div class="box">ベスト<b id="bs">0</b></div><button id="nw">もういちど</button></div>
+<div id="board"><div id="msg"><div id="mt"></div><button id="rt">もういちど</button></div></div>
+<div class="hint">スワイプ（PCは矢印キー）で動かす。同じ数字を合体させよう</div>
+</main>
+<script>
+const N=4,COL={0:"#ffffff00",2:"#e8e6e1",4:"#f3d9a4",8:"#f5b06b",16:"#f5894f",32:"#f46a4e",64:"#f24a3a",128:"#f2d155",256:"#f0cb3f",512:"#eec52a",1024:"#7fb4ff",2048:"#5fe08a"};
+let g,score,best=+localStorage.getItem("g2048best")||0,over=false,won=false;
+const B=document.getElementById("board"),M=document.getElementById("msg");
+function init(){g=Array.from({length:N},()=>Array(N).fill(0));score=0;over=false;won=false;add();add();draw();M.style.display="none"}
+function add(){const e=[];g.forEach((r,y)=>r.forEach((v,x)=>{if(!v)e.push([y,x])}));if(!e.length)return;const[y,x]=e[Math.random()*e.length|0];g[y][x]=Math.random()<.9?2:4;g[y][x+0]&&(last=[y,x])}
+let last=null;
+function draw(){[...B.querySelectorAll(".c")].forEach(c=>c.remove());
+ g.forEach((r,y)=>r.forEach((v,x)=>{const c=document.createElement("div");c.className="c"+(last&&last[0]===y&&last[1]===x?" pop":"");c.style.background=COL[v]||"#5fe08a";if(v)c.textContent=v;B.insertBefore(c,M)}));
+ document.getElementById("sc").textContent=score;document.getElementById("bs").textContent=best}
+function slide(row){const a=row.filter(v=>v);for(let i=0;i<a.length-1;i++)if(a[i]===a[i+1]){a[i]*=2;score+=a[i];a.splice(i+1,1)}while(a.length<N)a.push(0);return a}
+function move(d){if(over)return;const old=JSON.stringify(g);
+ for(let i=0;i<N;i++){let line=[];for(let j=0;j<N;j++)line.push(d%2===0?g[i][d===0?j:N-1-j]:g[d===1?j:N-1-j][i]);
+  line=slide(line);for(let j=0;j<N;j++){if(d%2===0)g[i][d===0?j:N-1-j]=line[j];else g[d===1?j:N-1-j][i]=line[j]}}
+ if(JSON.stringify(g)===old)return;add();if(score>best){best=score;localStorage.setItem("g2048best",best)}draw();check()}
+// d: 0=left 2=right 1=up 3=down
+function check(){if(!won&&g.flat().includes(2048)){won=true;show("2048 たっせい！")}
+ else if(!g.flat().includes(0)){let ok=false;for(let y=0;y<N;y++)for(let x=0;x<N;x++){if(x<N-1&&g[y][x]===g[y][x+1]||y<N-1&&g[y][x]===g[y+1][x])ok=true}if(!ok){over=true;show("ゲームオーバー")}}}
+function show(t){document.getElementById("mt").textContent=t;M.style.display="flex"}
+document.getElementById("nw").onclick=document.getElementById("rt").onclick=init;
+addEventListener("keydown",e=>{const m={ArrowLeft:0,ArrowUp:1,ArrowRight:2,ArrowDown:3}[e.key];if(m!==undefined){e.preventDefault();move(m)}});
+let sx,sy;addEventListener("pointerdown",e=>{sx=e.clientX;sy=e.clientY});
+addEventListener("pointerup",e=>{if(sx==null)return;const dx=e.clientX-sx,dy=e.clientY-sy;sx=null;if(Math.max(Math.abs(dx),Math.abs(dy))<24)return;
+ if(Math.abs(dx)>Math.abs(dy))move(dx<0?0:2);else move(dy<0?1:3)});
+init();
+</script></body></html>
