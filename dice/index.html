@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>サイコロ・チンチロ</title>
+<style>
+  :root { --bg:#0e0f12; --card:#181a20; --line:#2a2d36; --fg:#e8e6e1; --dim:#8b8f99; --acc:#7fb4ff; --red:#ff8a8a; --grn:#7fd9a0; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; background:var(--bg); color:var(--fg); overflow:hidden; overscroll-behavior:none;
+    -webkit-touch-callout:none; -webkit-tap-highlight-color:transparent; -webkit-user-select:none; user-select:none; touch-action:manipulation;
+    font-family:system-ui,-apple-system,"Hiragino Sans","Yu Gothic UI",sans-serif; }
+  #app { height:100%; display:flex; flex-direction:column; max-width:520px; margin:0 auto;
+    padding:max(10px,env(safe-area-inset-top)) 16px max(14px,env(safe-area-inset-bottom)); }
+  header { display:flex; align-items:center; gap:10px; }
+  header a { color:var(--dim); text-decoration:none; font-size:14px; padding:8px 10px 8px 0; }
+  .tabs { display:flex; gap:6px; margin-left:auto; }
+  .tab { background:var(--card); color:var(--dim); border:1px solid var(--line); border-radius:999px; padding:8px 14px; font-size:14px; font-weight:600; }
+  .tab.on { color:#0e0f12; background:var(--acc); border-color:var(--acc); }
+  main { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; min-height:0; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; justify-content:center; align-items:center; }
+  .die { width:84px; height:84px; background:#f4f1ea; border-radius:16px; display:grid; grid-template:repeat(3,1fr)/repeat(3,1fr); padding:11px; gap:2px;
+    box-shadow:0 5px 0 #b9b4a8, 0 10px 18px #0008; }
+  .die.s { width:56px; height:56px; padding:7px; border-radius:11px; box-shadow:0 3px 0 #b9b4a8, 0 6px 12px #0008; }
+  .die i { border-radius:50%; background:transparent; }
+  .die i.p { background:#23252c; }
+  .die.one i.p { background:#d9423f; transform:scale(1.5); }
+  .die.hid { background:#2a2d36; box-shadow:0 5px 0 #1c1e24; display:flex; align-items:center; justify-content:center; font-size:34px; color:#8b8f99; }
+  .die.roll { animation:wob .14s infinite alternate; }
+  @keyframes wob { from { transform:rotate(-9deg) translateY(-4px); } to { transform:rotate(9deg) translateY(3px); } }
+  .big { font-size:54px; font-weight:800; letter-spacing:.02em; min-height:64px; text-align:center; }
+  .msg { font-size:20px; font-weight:700; text-align:center; min-height:28px; }
+  .dim { color:var(--dim); font-size:13px; text-align:center; }
+  .win { color:var(--grn); } .lose { color:var(--red); }
+  .chips { display:flex; gap:6px; flex-wrap:wrap; justify-content:center; max-width:100%; }
+  .chip { background:var(--card); border:1px solid var(--line); border-radius:999px; padding:4px 10px; font-size:13px; color:var(--dim); }
+  .seg { display:flex; gap:6px; }
+  .seg button { background:var(--card); color:var(--fg); border:1px solid var(--line); border-radius:10px; padding:9px 14px; font-size:15px; font-weight:600; min-width:48px; }
+  .seg button.on { border-color:var(--acc); color:var(--acc); }
+  .seg button:disabled { opacity:.35; }
+  .lbl { font-size:12px; color:var(--dim); letter-spacing:.06em; align-self:flex-start; margin-bottom:-6px; }
+  .zone { width:100%; background:var(--card); border:1px solid var(--line); border-radius:16px; padding:12px; display:flex; flex-direction:column; align-items:center; gap:10px; }
+  footer { display:flex; flex-direction:column; gap:10px; align-items:stretch; }
+  #act { background:var(--acc); color:#0e0f12; border:0; border-radius:16px; padding:18px; font-size:22px; font-weight:800; }
+  #act:disabled { opacity:.45; }
+  #motion { background:transparent; border:1px dashed var(--line); color:var(--acc); border-radius:12px; padding:10px; font-size:14px; }
+  details { color:var(--dim); font-size:13px; line-height:1.6; }
+  summary { cursor:pointer; text-align:center; }
+  .hidden { display:none !important; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <a href="../">‹ hub</a>
+    <div class="tabs">
+      <button class="tab on" id="tabDice">サイコロ</button>
+      <button class="tab" id="tabChin">チンチロ</button>
+    </div>
+  </header>
+
+  <main id="viewDice">
+    <div class="seg" id="countSeg"></div>
+    <div class="row" id="diceArea"></div>
+    <div class="big" id="sum"></div>
+    <div class="chips" id="hist"></div>
+  </main>
+
+  <main id="viewChin" class="hidden">
+    <div class="zone">
+      <div class="lbl">親</div>
+      <div class="row" id="oyaDice"></div>
+      <div class="dim" id="oyaRole">　</div>
+    </div>
+    <div class="msg" id="msg">賭け金を選んで「勝負！」</div>
+    <div class="zone">
+      <div class="lbl">あなた</div>
+      <div class="row" id="meDice"></div>
+      <div class="dim" id="meRole">　</div>
+    </div>
+    <div class="row">
+      <span class="chip" id="bank"></span>
+      <div class="seg" id="betSeg"></div>
+    </div>
+    <details>
+      <summary>ルール</summary>
+      親とあなたが、サイコロ3つを最大3回まで振って「役」を作ります。<br>
+      強い順：ピンゾロ(5倍) ＞ ゾロ目(3倍) ＞ シゴロ 4-5-6(2倍) ＞ 目(6〜1)<br>
+      2つが同じなら、残りの1つが「目」です。役が出るまで3回まで振り直せます。<br>
+      3回で役なし＝負け。ヒフミ 1-2-3 は即負けで2倍払いです。
+    </details>
+  </main>
+
+  <footer>
+    <button id="motion" class="hidden">📳 スマホを振って遊ぶ（タップで許可）</button>
+    <button id="act">ふる！</button>
+    <div class="dim" id="hint">ボタンを押すか、スマホを振ってね</div>
+  </footer>
+</div>
+<script>
+/* ---------- tiny helpers ---------- */
+const $ = s => document.querySelector(s);
+const rnd = n => 1 + Math.floor(Math.random() * n);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+function load(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } }
+function save(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+
+/* ---------- sound (a short clack; silently skipped when the browser refuses) ---------- */
+let actx = null;
+function audio() { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === "suspended") actx.resume(); } catch (e) {} }
+function clack(vol) {
+  if (!actx) return;
+  try {
+    const n = actx.sampleRate * 0.05, buf = actx.createBuffer(1, n, actx.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3);
+    const src = actx.createBufferSource(), g = actx.createGain(), f = actx.createBiquadFilter();
+    f.type = "bandpass"; f.frequency.value = 1800 + Math.random() * 1500;
+    g.gain.value = vol || 0.4; src.buffer = buf; src.connect(f); f.connect(g); g.connect(actx.destination); src.start();
+  } catch (e) {}
+}
+function buzz(ms) { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) {} }
+
+/* ---------- dice drawing ---------- */
+const PIPS = { 1:[4], 2:[0,8], 3:[0,4,8], 4:[0,2,6,8], 5:[0,2,4,6,8], 6:[0,2,3,5,6,8] };
+function dieEl(v, small, hidden) {
+  const d = document.createElement("div");
+  d.className = "die" + (small ? " s" : "");
+  if (hidden) { d.classList.add("hid"); d.textContent = "?"; return d; }
+  if (v === 1) d.classList.add("one");
+  for (let i = 0; i < 9; i++) { const p = document.createElement("i"); if (PIPS[v].includes(i)) p.className = "p"; d.appendChild(p); }
+  return d;
+}
+function setDice(box, vals, small, hidden) { box.replaceChildren(...vals.map(v => dieEl(v, small, hidden))); }
+/* rattle the dice for a moment, then settle on the final faces */
+async function rollAnim(box, n, small) {
+  const final = Array.from({ length: n }, () => rnd(6));
+  for (let t = 0; t < 9; t++) {
+    setDice(box, Array.from({ length: n }, () => rnd(6)), small);
+    box.querySelectorAll(".die").forEach(d => d.classList.add("roll"));
+    clack(0.25 + Math.random() * 0.3); buzz(15);
+    await sleep(85);
+  }
+  setDice(box, final, small); clack(0.6); buzz(40);
+  return final;
+}
+
+/* ---------- mode: plain dice ---------- */
+let count = load("dice-count", 2), history = [];
+function drawCountSeg() {
+  const seg = $("#countSeg"); seg.replaceChildren();
+  for (const n of [1, 2, 3, 5]) {
+    const b = document.createElement("button"); b.textContent = n + "個"; b.className = n === count ? "on" : "";
+    b.onclick = () => { if (busy) return; count = n; save("dice-count", n); drawCountSeg(); setDice($("#diceArea"), Array.from({ length: n }, () => 6), n > 3); $("#sum").textContent = ""; };
+    seg.appendChild(b);
+  }
+}
+async function rollPlain() {
+  const box = $("#diceArea"); $("#sum").textContent = "…";
+  const v = await rollAnim(box, count, count > 3);
+  const sum = v.reduce((a, b) => a + b, 0);
+  $("#sum").textContent = count > 1 ? "合計 " + sum : String(sum);
+  history.unshift(v.join("+") + (count > 1 ? "=" + sum : "")); history = history.slice(0, 8);
+  $("#hist").replaceChildren(...history.map(h => { const c = document.createElement("span"); c.className = "chip"; c.textContent = h; return c; }));
+}
+
+/* ---------- mode: chinchiro ---------- */
+let bank = load("chin-bank", 1000), bet = load("chin-bet", 100), state = "idle", tries = 0, oya = null;
+function role(d) {
+  const s = [...d].sort((a, b) => a - b);
+  if (s[0] === s[2]) return s[0] === 1 ? { rank: 13, mult: 5, name: "ピンゾロ！！", kind: "pin" } : { rank: 6 + s[0], mult: 3, name: s[0] + "のゾロ目", kind: "zoro" };
+  if (s[0] === 4 && s[1] === 5 && s[2] === 6) return { rank: 7, mult: 2, name: "シゴロ（4-5-6）", kind: "shigoro" };
+  if (s[0] === 1 && s[1] === 2 && s[2] === 3) return { rank: -2, mult: 2, name: "ヒフミ（1-2-3）即負け", kind: "hifumi" };
+  if (s[0] === s[1]) return { rank: s[2], mult: 1, name: s[2] + "の目", kind: "me" };
+  if (s[1] === s[2]) return { rank: s[0], mult: 1, name: s[0] + "の目", kind: "me" };
+  return { rank: -1, mult: 1, name: "目なし", kind: "none" };
+}
+function parentRolls() {
+  let d, r;
+  for (let i = 0; i < 3; i++) { d = [rnd(6), rnd(6), rnd(6)]; r = role(d); if (r.kind !== "none") break; }
+  return { dice: d, role: r };
+}
+function drawBank() {
+  $("#bank").textContent = "コイン " + bank;
+  const seg = $("#betSeg"); seg.replaceChildren();
+  for (const n of [100, 300, 500]) {
+    const b = document.createElement("button"); b.textContent = n; b.className = n === bet ? "on" : "";
+    b.disabled = state !== "idle" || n > bank;
+    b.onclick = () => { bet = n; save("chin-bet", n); drawBank(); };
+    seg.appendChild(b);
+  }
+}
+function setMsg(t, cls) { const m = $("#msg"); m.textContent = t; m.className = "msg" + (cls ? " " + cls : ""); }
+function settle(me) {
+  const o = oya;
+  setDice($("#oyaDice"), o.dice, true); $("#oyaRole").textContent = o.role.name;
+  let delta = 0;
+  if (me.rank > o.role.rank) delta = bet * me.mult;
+  else if (me.rank < o.role.rank) delta = -bet * Math.max(o.role.rank >= 7 ? o.role.mult : 1, me.kind === "hifumi" ? 2 : 1);
+  delta = Math.max(delta, -bank);
+  bank += delta; save("chin-bank", bank);
+  if (delta > 0) { setMsg("勝ち！ +" + delta, "win"); buzz([60, 40, 60]); }
+  else if (delta < 0) setMsg("負け… " + delta, "lose");
+  else setMsg("引き分け");
+  state = "idle"; tries = 0; drawBank();
+  $("#act").textContent = bank > 0 ? "もう一回勝負！" : "コインがない… 1000で再開";
+}
+async function chinchiro() {
+  if (busy) return; busy = true; $("#act").disabled = true;
+  try {
+    if (state === "idle") {
+      if (bank <= 0) { bank = 1000; save("chin-bank", bank); drawBank(); $("#act").textContent = "勝負！"; return; }
+      if (bet > bank) bet = bank;
+      oya = parentRolls(); tries = 0; state = "player";
+      setDice($("#oyaDice"), [0, 0, 0], true, true); $("#oyaRole").textContent = "（親はもう振った）";
+      setDice($("#meDice"), [0, 0, 0], false, true); $("#meRole").textContent = "　"; drawBank();
+    }
+    tries++;
+    setMsg("コロコロ…");
+    const d = await rollAnim($("#meDice"), 3, false), r = role(d);
+    $("#meRole").textContent = r.name;
+    if (r.kind !== "none" || tries >= 3) {
+      await sleep(500); settle(r);
+    } else {
+      setMsg("役なし… もう一回！（" + tries + "/3）"); $("#act").textContent = "ふる！（" + (tries + 1) + "/3回目）";
+    }
+  } finally { busy = false; $("#act").disabled = false; }
+}
+
+/* ---------- wiring ---------- */
+let mode = "dice", busy = false;
+function act() { audio(); if (mode === "dice") { if (busy) return; busy = true; rollPlain().finally(() => { busy = false; }); } else chinchiro(); }
+function setMode(m) {
+  if (busy) return; mode = m;
+  $("#tabDice").classList.toggle("on", m === "dice"); $("#tabChin").classList.toggle("on", m === "chin");
+  $("#viewDice").classList.toggle("hidden", m !== "dice"); $("#viewChin").classList.toggle("hidden", m !== "chin");
+  $("#act").textContent = m === "dice" ? "ふる！" : (state === "player" ? "ふる！（" + (tries + 1) + "/3回目）" : (bank > 0 ? "勝負！" : "コインがない… 1000で再開"));
+}
+$("#tabDice").onclick = () => setMode("dice"); $("#tabChin").onclick = () => setMode("chin");
+$("#act").onclick = act;
+addEventListener("keydown", e => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); act(); } });
+
+/* shake to roll */
+let lastShake = 0;
+function onMotion(e) {
+  const a = e.accelerationIncludingGravity; if (!a) return;
+  const g = Math.hypot(a.x || 0, a.y || 0, a.z || 0), now = Date.now();
+  if (g > 27 && now - lastShake > 1300 && !busy) { lastShake = now; act(); }
+}
+function enableShake() { addEventListener("devicemotion", onMotion); $("#hint").textContent = "ボタンか、スマホを振って転がそう"; }
+if (typeof DeviceMotionEvent !== "undefined" && typeof DeviceMotionEvent.requestPermission === "function") {
+  const mb = $("#motion"); mb.classList.remove("hidden");               // iPhone: needs a tap to allow motion
+  mb.onclick = async () => { audio(); try { if (await DeviceMotionEvent.requestPermission() === "granted") { enableShake(); mb.classList.add("hidden"); } else mb.textContent = "許可されなかった（ボタンで遊べます）"; } catch (e) { mb.textContent = "使えなかった（ボタンで遊べます）"; } };
+} else if (typeof DeviceMotionEvent !== "undefined" && "ontouchstart" in window) enableShake();
+
+drawCountSeg(); setDice($("#diceArea"), Array.from({ length: count }, () => 6), count > 3); drawBank();
+$("#bank").textContent = "コイン " + bank; if (bank <= 0) $("#act").textContent = "ふる！";
+</script>
+</body>
+</html>
