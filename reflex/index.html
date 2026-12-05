@@ -21,14 +21,14 @@ function both(m,s){say(0,m,s);say(1,m,s)}
 function mid(){document.getElementById("mid").textContent=sc[0]+" - "+sc[1]}
 function ready(){phase="wait";P.forEach(p=>p.className=p.className.replace(/ ?(go|wait)/g,"")+" wait");both("まって…","緑になったらタップ！");
   timer=setTimeout(()=>{phase="go";goAt=performance.now();P.forEach(p=>p.className=p.className.replace(" wait"," go"));both("いま！！")},1500+Math.random()*3500)}
-function end(w,msg){clearTimeout(timer);phase="idle";sc[w]++;mid();P.forEach(p=>p.className=p.className.replace(/ ?(go|wait)/g,""));
+function end(w,wBig,wSub,lBig,lSub){clearTimeout(timer);phase="idle";sc[w]++;mid();P.forEach(p=>p.className=p.className.replace(/ ?(go|wait)/g,""));
   lockUntil=performance.now()+1200;
-  if(sc[w]>=WIN){say(w,"勝ち！！",msg+"　タップでもう一回");say(1-w,"負け…",msg+"　タップでもう一回");sc[0]=sc[1]=0;phase="over"}
-  else{say(w,"+1 "+msg,"タップで次へ");say(1-w,msg,"タップで次へ")}}
+  if(sc[w]>=WIN){say(w,"勝ち！！",wSub+" ・ タップでもう一回");say(1-w,"負け…",lSub+" ・ タップでもう一回");sc[0]=sc[1]=0;phase="over"}
+  else{say(w,wBig,wSub+" ・ タップで次へ");say(1-w,lBig,lSub+" ・ タップで次へ")}}
 function tap(i){
   if(phase==="idle"||phase==="over"){if(performance.now()<lockUntil)return;if(phase==="over")mid();both("","");ready();return}
-  if(phase==="wait"){end(1-i,"お手つき！")}
-  else if(phase==="go"){end(i,Math.round(performance.now()-goAt)+"ms")}}
+  if(phase==="wait"){end(1-i,"+1","相手のお手つき","お手つき！","相手に1点")}
+  else if(phase==="go"){const ms=Math.round(performance.now()-goAt)+"ms";end(i,"勝ち！ +1",ms,"負け…","相手 "+ms)}}
 P.forEach((p,i)=>p.addEventListener("pointerdown",e=>{e.preventDefault();tap(i)}));
 mid();both("タップではじめる","先に"+WIN+"勝。緑で先にタップ！フライングは負け");
 </script></body></html>
