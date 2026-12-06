@@ -29,7 +29,7 @@
 </main>
 <script>
 /* Home-screen apps keep an old copy; load the newest one when its VERSION differs. Bump VERSION on every change. */
-const VERSION = "2026-12-05.3";
+const VERSION = "2026-12-06.1";
 async function checkUpdate() {
   try {
     const t = await (await fetch(location.pathname + "?check=" + Date.now(), { cache: "no-store" })).text();
@@ -55,6 +55,7 @@ const ITEMS = [
   { g: "二人対戦", path: "tug/", name: "連打の綱引き", sub: "自分の側を連打して相手を押し切る（二人対戦）" },
   { g: "二人対戦", path: "ttt/", name: "三目並べ", sub: "1台を挟んで○×対決（二人対戦）" },
   { g: "二人対戦", path: "pong/", name: "二人対戦ポン", sub: "1台のスマホを挟んで二人で対戦。上半分と下半分をなぞって動かす（PCは A/D と ←/→）" },
+  { g: "ひとりで", path: "slot/", name: "目押しスロット", sub: "運じゃなく技術で勝つギャンブル。ビタ押しで7を揃えて、ダブルアップに挑戦（遊びのコインだけ）" },
   { g: "ひとりで", path: "dice/", name: "サイコロ・チンチロ", sub: "物理演算で本物みたいに転がる。スマホを振る／画面をはじいて投げる。チンチロ勝負も（ひとりで）" },
   { g: "ひとりで", path: "g2048/", name: "2048", sub: "スワイプで数字を合体。2048を目指す暇つぶしパズル" },
   { g: "そのほか", path: "vr/", name: "VR　夜の川辺", sub: "ダンボールゴーグルで見回す、雪の降る夜の川（iPhone を横向きに）" },
