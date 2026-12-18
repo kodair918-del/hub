@@ -16,6 +16,7 @@
 <body>
 <a id="back" href="../" aria-label="hubにもどる">‹</a><div id="rot">スマホを縦にしてね</div>
 <canvas id="c"></canvas>
+<script src="../brain/brain.js"></script>
 <script>
 const WIN = 7, W = 400, H = 700, MR = 30, PR = 16, GOAL = 62;   // GOAL: half-width of each goal mouth
 const COL = ["#ff8a8a", "#7fb4ff"];
@@ -29,7 +30,16 @@ function resize() {
 }
 addEventListener("resize", resize); resize();
 
-const st = { phase: "title", score: [0, 0], serveT: 0, winner: -1, lockUntil: 0 };
+const st = { phase: "title", score: [0, 0], serveT: 0, winner: -1, lockUntil: 0, mode: "ai", level: 1 };
+/* AI opponent = the shared brain (brain/weights.json, the same network that plays Reversi). It sits at the top (player 0). */
+const LEVELS = [{ name: "よわい", vs: 0.55, eps: 0.12 }, { name: "ふつう", vs: 0.8, eps: 0.04 }, { name: "つよい", vs: 1.0, eps: 0 }];
+const MENU = [{ label: "AIと対戦　よわい", mode: "ai", level: 0 }, { label: "AIと対戦　ふつう", mode: "ai", level: 1 },
+  { label: "AIと対戦　つよい", mode: "ai", level: 2 }, { label: "二人で対戦", mode: "pvp" }];
+const BTN = { w: 250, h: 44, gap: 10 };
+let net = null, netErr = false;
+if (window.Brain) Brain.load("../brain/weights.json").then(n => { net = n; }).catch(() => { netErr = true; });
+const ai = { t: 0, dx: 0, dy: 0, first: true };
+function menuRect(i) { const tot = MENU.length * BTN.h + (MENU.length - 1) * BTN.gap; return { x: W/2 - BTN.w/2, y: H/2 - tot/2 + i * (BTN.h + BTN.gap), w: BTN.w, h: BTN.h }; }
 const m = [{ x: W/2, y: 110, vx: 0, vy: 0, tx: W/2, ty: 110, fresh: true }, { x: W/2, y: H - 110, vx: 0, vy: 0, tx: W/2, ty: H - 110, fresh: true }];
 const puck = { x: W/2, y: H/2, vx: 0, vy: 0 };
 const touches = new Map(), keys = {};
@@ -37,20 +47,41 @@ const touches = new Map(), keys = {};
 function place(side) {                       // puck waits on the side of the player who conceded
   puck.x = W/2; puck.y = side === 0 ? H/2 - 90 : H/2 + 90; puck.vx = puck.vy = 0; st.serveT = 0.7;
 }
-function start() { st.score = [0, 0]; st.winner = -1; st.phase = "play"; place(Math.random() < .5 ? 0 : 1); }
+function start(mode, level) {
+  if (mode) { st.mode = mode; st.level = level || 0; }
+  ai.first = true; ai.t = 0; ai.dx = ai.dy = 0;
+  st.score = [0, 0]; st.winner = -1; st.phase = "play"; place(Math.random() < .5 ? 0 : 1); }
 function pos(e) { const d = devicePixelRatio || 1; return { x: (e.clientX*d - ox)/scale, y: (e.clientY*d - oy)/scale }; }
 cv.addEventListener("pointerdown", e => {
   e.preventDefault();
-  if (st.phase !== "play") { if (performance.now() >= st.lockUntil) start(); return; }
-  const p = pos(e), i = p.y < H/2 ? 0 : 1;
+  if (st.phase !== "play") {
+    if (performance.now() < st.lockUntil) return;
+    const q = pos(e);
+    MENU.forEach((b, k) => { const r = menuRect(k); if (q.x >= r.x && q.x <= r.x + r.w && q.y >= r.y && q.y <= r.y + r.h && (b.mode === "pvp" || net)) start(b.mode, b.level); });
+    return;
+  }
+  const p = pos(e), i = st.mode === "ai" ? 1 : (p.y < H/2 ? 0 : 1);
   for (const t of touches.values()) if (t.i === i) return;      // one finger per player
   cv.setPointerCapture(e.pointerId); touches.set(e.pointerId, { i }); m[i].tx = p.x; m[i].ty = p.y; m[i].fresh = true;
 });
 cv.addEventListener("pointermove", e => { const t = touches.get(e.pointerId); if (t) { const p = pos(e); m[t.i].tx = p.x; m[t.i].ty = p.y; } });
 for (const n of ["pointerup", "pointercancel"]) cv.addEventListener(n, e => touches.delete(e.pointerId));
-addEventListener("keydown", e => { keys[e.key.toLowerCase()] = true; if ((e.key === " " || e.key === "Enter") && st.phase !== "play") start(); });
+addEventListener("keydown", e => { keys[e.key.toLowerCase()] = true; if ((e.key === " " || e.key === "Enter") && st.phase !== "play" && performance.now() >= st.lockUntil && (st.mode === "pvp" || net)) start(); });
 addEventListener("keyup", e => { keys[e.key.toLowerCase()] = false; });
 
+function aiControl(dt) {
+  // the brain decides 20 times a second (same cadence as in training); between decisions the mallet
+  // accelerates toward the chosen direction exactly like the training simulator does
+  const L = LEVELS[st.level];
+  ai.t += dt;
+  if (ai.first || ai.t >= 3 / 60 - 1e-6) {
+    ai.t = ai.first ? 0 : ai.t - 3 / 60; ai.first = false;
+    const r = Brain.hockeyAction(net, m, puck, st.serveT, 0, L.eps); ai.dx = r.dx; ai.dy = r.dy;
+  }
+  const a = m[0], vmax = Brain.HK.VMAX * L.vs, k = 1 - Math.pow(1 - Brain.HK.SMOOTH, dt * 60);
+  const cvx = a.vx + (ai.dx * vmax - a.vx) * k, cvy = a.vy + (ai.dy * vmax - a.vy) * k;
+  a.tx = a.x + cvx * dt; a.ty = a.y + cvy * dt;
+}
 function clampM(i, x, y) {
   x = Math.max(MR, Math.min(W - MR, x));
   y = i === 0 ? Math.max(MR, Math.min(H/2 - MR, y)) : Math.max(H/2 + MR, Math.min(H - MR, y));
@@ -58,8 +89,9 @@ function clampM(i, x, y) {
 }
 function update(dt) {
   if (st.phase !== "play") return;
-  const k = 520 * dt;
-  if (keys["a"]) m[0].tx -= k; if (keys["d"]) m[0].tx += k; if (keys["w"]) m[0].ty -= k; if (keys["s"]) m[0].ty += k;
+  const k = 520 * dt, kb = st.mode === "ai" ? 1 : 0;      // in AI mode WASD also drives the human mallet
+  if (keys["a"]) m[kb].tx -= k; if (keys["d"]) m[kb].tx += k; if (keys["w"]) m[kb].ty -= k; if (keys["s"]) m[kb].ty += k;
+  if (st.mode === "ai" && net) aiControl(dt);
   if (keys["arrowleft"]) m[1].tx -= k; if (keys["arrowright"]) m[1].tx += k; if (keys["arrowup"]) m[1].ty -= k; if (keys["arrowdown"]) m[1].ty += k;
   for (let i = 0; i < 2; i++) {
     const a = m[i], [nx, ny] = clampM(i, a.tx, a.ty);
@@ -127,15 +159,22 @@ function draw() {
   }
   ctx.beginPath(); ctx.arc(puck.x, puck.y, PR, 0, 7); ctx.fillStyle = "#e8e6e1"; ctx.fill();
   ctx.beginPath(); ctx.arc(puck.x, puck.y, PR * .6, 0, 7); ctx.fillStyle = "#14161c"; ctx.fill();
+  if (st.mode === "ai" && st.phase === "play") text("AI " + LEVELS[st.level].name, 52, 24, 13, COL[0] + "99", true);
   if (st.phase !== "play") {
     ctx.fillStyle = "rgba(14,15,18,.85)"; ctx.fillRect(0, 0, W, H);
-    const msg = st.phase === "title" ? "エアホッケー" : (st.winner === 0 ? "赤の勝ち！" : "青の勝ち！");
+    const msg = st.phase === "title" ? "エアホッケー" : (st.mode === "ai" ? (st.winner === 1 ? "あなたの勝ち！" : "AIの勝ち…") : (st.winner === 0 ? "赤の勝ち！" : "青の勝ち！"));
     for (const r of [true, false]) {
-      const y = r ? H/2 - 90 : H/2 + 90, k = r ? -1 : 1;
+      const y = r ? H/2 - 175 : H/2 + 175, k = r ? -1 : 1;
+      if (r && st.mode === "ai" && st.phase === "over") continue;      // single player: only the bottom side needs the message
       text(msg, W/2, y, 34, st.winner >= 0 ? COL[st.winner] : "#e8e6e1", r);
       text("先に" + WIN + "点。自分の側で指を動かしてパックを打つ", W/2, y + k*40, 13, "#8b8f99", r);
-      text("タップではじめる", W/2, y + k*72, 18, "#7fb4ff", r);
     }
+    MENU.forEach((b, i) => {
+      const r = menuRect(i), off = b.mode === "ai" && !net;
+      ctx.fillStyle = off ? "#1a1d24" : "#1b2a40"; ctx.strokeStyle = off ? "#2a2d36" : "#3c5f8f"; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.roundRect(r.x, r.y, r.w, r.h, 12); ctx.fill(); ctx.stroke();
+      text(off && netErr ? "AIを読み込めません" : (off ? "AI 読み込み中…" : b.label), W/2, r.y + r.h/2, 17, off ? "#5b6070" : "#cfe2ff");
+    });
   }
 }
 let last = performance.now();
